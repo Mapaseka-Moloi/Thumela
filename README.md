@@ -1,63 +1,116 @@
 # Thumela
 
 A Telegram bot that sends USDC on Solana (devnet). The sponsor wallet pays all
-fees, so the person sending money never needs SOL.
+network fees, so the person sending money never needs SOL.
 
 ## Prerequisites
 
 - Node.js 18+ (tested on Node 24)
 - A Telegram bot token from [@BotFather](https://t.me/BotFather) (`/newbot`)
-- A Solana devnet wallet with a little SOL (faucet: https://faucet.solana.com)
+- A little devnet SOL for the sponsor wallet (https://faucet.solana.com)
 
 ## Setup
 
 ```bash
 npm install
+cp .env.example .env      # then edit it
 ```
 
-Create a `.env` file in the project root (it is gitignored — never commit it):
+`.env` (gitignored — never commit it):
 
 ```
 BOT_TOKEN=123456789:ABC-your-real-token-here
-# optional, overrides the default devnet RPC
-SOLANA_RPC_URL=https://api.devnet.solana.com
+ADMIN_IDS=your_telegram_id        # from @userinfobot — required to send
 ```
+
+Without `ADMIN_IDS` the bot refuses everyone, by design.
 
 ## Run
 
-| Command          | What it does                                            |
-| ---------------- | ------------------------------------------------------- |
-| `npm start`      | Starts the Telegram bot (long polling)                  |
-| `npm run setup`  | Creates sponsor/alice/bob keypairs, a devnet mint, and mints 1000 test USDC to Alice |
-| `npm run send`   | Sends 10 test USDC from Alice to Bob and prints the explorer link |
-| `npm run typecheck` | Type-checks the project (`tsc --noEmit`)              |
+| Command             | What it does                                              |
+| ------------------- | --------------------------------------------------------- |
+| `npm start`         | Starts the Telegram bot (long polling)                    |
+| `npm run setup`     | Creates keypairs, a devnet mint, and mints 1000 test USDC to Alice |
+| `npm run send`      | Sends 10 test USDC from Alice to Bob, prints explorer link |
+| `npm test`          | Unit tests for parsing, auth and contacts                |
+| `npm run typecheck` | Type-checks the project (`tsc --noEmit`)                  |
 
-First run order:
+First-run order:
 
 ```bash
-npm run setup     # fund keys/sponsor.json with devnet SOL first if airdrop fails
+npm run setup     # needs a funded sponsor wallet (see Troubleshooting)
 npm start         # in another terminal: talk to your bot
 ```
+
+## Paying people: contacts.json
+
+The bot only pays addresses it knows. Create `contacts.json` next to
+`package.json` (gitignored; see `contacts.example.json`):
+
+```json
+{
+  "Mama": "<solana address>",
+  "Uncle Sipho": "<solana address>"
+}
+```
+
+Names are matched ignoring case and extra spaces. You can also paste a raw
+address straight into the chat — `send R500 to 9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM`
+works and shows a shortened label. Invalid entries are skipped with a warning,
+so a typo in the file never crashes the bot.
 
 ## Talking to the bot
 
 ```
-/start               -> Hello! Tell me who to send money to...
+/start               -> greeting + known contacts
 send R500 to Mama    -> Send R500 to Mama? Reply YES to confirm...
-YES                  -> Done (demo mode).
+YES                  -> Sending R500 to Mama… then ✅ with the explorer link
+/cancel              -> aborts a pending transfer
+send R0 to Mama      -> rejected (amount validation)
+send to Mama         -> rejected (no amount)
 ```
 
-> **Demo mode:** `src/bot.ts` does not yet call `src/sendUsdc.ts` — confirmation
-> replies are simulated until the sponsor wallet is funded and a name -> wallet
-> mapping exists. The transfer logic itself is implemented and tested by
-> `npm run send`.
+Only `ADMIN_IDS` may use the bot; everyone else gets "This bot is private."
+
+## Transfers
+
+`src/sendUsdc.ts` moves USDC with an SPL `TransferChecked`:
+
+- the **sponsor** wallet pays the transaction fee (sender needs no SOL)
+- the **recipient's token account is created on the fly** if it doesn't exist
+- pre-flight checks report missing USDC, a missing setup, or an unfunded
+  sponsor in plain English before anything is signed
+- decimals are read from the mint, not hard-coded
+
+## Troubleshooting
+
+**`BOT_TOKEN is missing or still a placeholder`** — put a real token from
+@BotFather into `.env`.
+
+**`Devnet airdrop failed` / `410 The RPC faucet is closed on this cluster`**
+— the programmatic faucet is disabled; use the web faucet at
+https://faucet.solana.com (sign in with GitHub for more than 2 claims per 8
+hours), or https://faucet.chainstack.com for 1 SOL per 24h. Fund **your** sponsor
+wallet — `npm run setup` prints the address (it also lives in
+`keys/sponsor.json`, which is gitignored and differs per clone). About 0.1 SOL
+is plenty; the setup script mints the test USDC itself.
+
+**`No mint found at keys/mint.json`** — run `npm run setup` first.
+
+**`This bot is private`** — add your Telegram ID to `ADMIN_IDS` in `.env` and
+restart.
 
 ## Project layout
 
 ```
-src/config.ts    connection + keypair loading (keys/ is gitignored)
-src/setup.ts     devnet mint + test accounts
-src/sendUsdc.ts  SPL token transfer, sponsor pays fees
-src/test.ts      end-to-end send test
-src/bot.ts       Telegram bot entry point
+src/config.ts      connection, strict/creating keypair loaders
+src/transfer.ts    loads wallets + mint, runs one transfer (env-overridable paths)
+src/sendUsdc.ts    SPL transfer with pre-flight checks, sponsor pays fees
+src/contacts.ts    contacts.json loading + recipient resolution
+src/parser.ts      "send R500 to Mama" parsing and amount rules
+src/auth.ts        ADMIN_IDS whitelist
+src/setup.ts       devnet mint + test accounts
+src/test.ts        end-to-end send test
+src/bot.ts         Telegram bot entry point
+*.test.ts          unit tests (npm test)
 ```
