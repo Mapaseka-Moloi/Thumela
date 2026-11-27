@@ -17,5 +17,16 @@
   "bugs": {
     "url": "https://github.com/Mapaseka-Moloi/Thumela/issues"
   },
-  "homepage": "https://github.com/Mapaseka-Moloi/Thumela#readme"
+  "homepage": "https://github.com/Mapaseka-Moloi/Thumela#readme",
+  "dependencies": {
+    "@solana/spl-token": "^0.4.15",
+    "@solana/web3.js": "^1.99.0",
+    "dotenv": "^18.0.10",
+    "grammy": "^1.48.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3"
+  }
 }
