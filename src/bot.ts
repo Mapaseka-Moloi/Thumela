@@ -1,7 +1,18 @@
 import "dotenv/config";
-import { Bot } from "grammy";
+import { Bot, GrammyError } from "grammy";
 
-const bot = new Bot(process.env.BOT_TOKEN!);
+const token = process.env.BOT_TOKEN?.trim();
+if (!token || /^(paste_|your_|xxx|changeme)/i.test(token)) {
+  console.error(
+    "BOT_TOKEN is missing or still a placeholder in .env.\n" +
+      "1. Open Telegram, talk to @BotFather, run /newbot and copy the token.\n" +
+      "2. Put it in .env as BOT_TOKEN=123456:ABC-DEF...\n" +
+      "3. Run: npm start"
+  );
+  process.exit(1);
+}
+
+const bot = new Bot(token);
 const pending = new Map<number, { amount: number; name: string }>();
 
 bot.command("start", (ctx) =>
@@ -32,5 +43,18 @@ bot.on("message:text", async (ctx) => {
   return ctx.reply(`Send R${amount} to ${name}? Reply YES to confirm, or anything else to cancel.`);
 });
 
-bot.start();
-console.log("Bot is running");
+bot.catch((err) => {
+  const e = err.error;
+  if (e instanceof GrammyError) {
+    console.error(`Telegram API error on ${e.method}: ${e.description}`);
+  } else {
+    console.error("Bot error:", e);
+  }
+});
+
+bot.start()
+  .then(() => console.log("Bot is running (long polling)"))
+  .catch((err) => {
+    console.error("Failed to start bot:", err?.description ?? err);
+    process.exit(1);
+  });
