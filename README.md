@@ -32,14 +32,17 @@ Without `ADMIN_IDS` the bot refuses everyone, by design.
 | `npm start`         | Starts the Telegram bot (long polling)                    |
 | `npm run setup`     | Creates keypairs, a devnet mint, and mints 1000 test USDC to Alice |
 | `npm run send`      | Sends 10 test USDC from Alice to Bob, prints explorer link |
+| `npm run doctor`    | Checks .env, wallets, mint, RPC and balances — lists what's blocking you |
 | `npm test`          | Unit tests for parsing, auth and contacts                |
 | `npm run typecheck` | Type-checks the project (`tsc --noEmit`)                  |
 
 First-run order:
 
 ```bash
-npm run setup     # needs a funded sponsor wallet (see Troubleshooting)
-npm start         # in another terminal: talk to your bot
+npm run doctor      # see what is still missing
+npm run setup       # needs a funded sponsor wallet (see Troubleshooting)
+npm run doctor      # should report no blockers
+npm start           # in another terminal: talk to your bot
 ```
 
 ## Paying people: contacts.json
@@ -112,5 +115,6 @@ src/auth.ts        ADMIN_IDS whitelist
 src/setup.ts       devnet mint + test accounts
 src/test.ts        end-to-end send test
 src/bot.ts         Telegram bot entry point
+src/doctor.ts       environment/keys/balance diagnostic (npm run doctor)
 *.test.ts          unit tests (npm test)
 ```

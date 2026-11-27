@@ -7,6 +7,7 @@
     "start": "tsx src/bot.ts",
     "setup": "tsx src/setup.ts",
     "send": "tsx src/test.ts",
+    "doctor": "tsx src/doctor.ts",
     "test": "tsx src/parser.test.ts && tsx src/auth.test.ts && tsx src/contacts.test.ts",
     "typecheck": "tsc --noEmit"
   },
