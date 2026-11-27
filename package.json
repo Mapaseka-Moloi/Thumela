@@ -1,0 +1,21 @@
+{
+  "name": "thumela",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Mapaseka-Moloi/Thumela.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/Mapaseka-Moloi/Thumela/issues"
+  },
+  "homepage": "https://github.com/Mapaseka-Moloi/Thumela#readme"
+}
