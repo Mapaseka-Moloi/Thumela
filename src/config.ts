@@ -1,7 +1,11 @@
+import "dotenv/config";
 import { Connection, Keypair } from "@solana/web3.js";
 import fs from "fs";
 
-export const connection = new Connection("https://api.devnet.solana.com", "confirmed");
+export const connection = new Connection(
+  process.env.SOLANA_RPC_URL || "https://api.devnet.solana.com",
+  "confirmed"
+);
 
 export function loadOrCreateKeypair(path: string): Keypair {
   if (fs.existsSync(path)) {
