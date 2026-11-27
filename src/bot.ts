@@ -1,5 +1,6 @@
 import "dotenv/config";
 import { Bot, GrammyError } from "grammy";
+import { isAuthorized, parseAdminIds } from "./auth";
 
 const token = process.env.BOT_TOKEN?.trim();
 if (!token || /^(paste_|your_|xxx|changeme)/i.test(token)) {
@@ -14,6 +15,20 @@ if (!token || /^(paste_|your_|xxx|changeme)/i.test(token)) {
 
 const bot = new Bot(token);
 const pending = new Map<number, { amount: number; name: string }>();
+
+const adminIds = parseAdminIds(process.env.ADMIN_IDS);
+if (adminIds.length === 0) {
+  console.warn(
+    "WARNING: ADMIN_IDS is not set in .env — nobody is allowed to use the bot.\n" +
+      "Message @userinfobot in Telegram to get your ID, then set ADMIN_IDS=your_id"
+  );
+}
+
+// Everything below this middleware is admin-only.
+bot.use(async (ctx, next) => {
+  if (isAuthorized(adminIds, ctx.from?.id)) return next();
+  if (ctx.message?.text) await ctx.reply("This bot is private. Ask the owner to add your ID.");
+});
 
 bot.command("start", (ctx) =>
   ctx.reply('Hello! Tell me who to send money to, for example: "send R500 to Mama"')

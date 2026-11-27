@@ -7,7 +7,7 @@
     "start": "tsx src/bot.ts",
     "setup": "tsx src/setup.ts",
     "send": "tsx src/test.ts",
-    "test": "tsx src/parser.test.ts",
+    "test": "tsx src/parser.test.ts && tsx src/auth.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "repository": {
