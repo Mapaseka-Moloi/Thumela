@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { Bot, GrammyError } from "grammy";
 import { isAuthorized, parseAdminIds } from "./auth";
+import { parsePaymentRequest, validateAmount } from "./parser";
 
 const token = process.env.BOT_TOKEN?.trim();
 if (!token || /^(paste_|your_|xxx|changeme)/i.test(token)) {
@@ -14,7 +15,7 @@ if (!token || /^(paste_|your_|xxx|changeme)/i.test(token)) {
 }
 
 const bot = new Bot(token);
-const pending = new Map<number, { amount: number; name: string }>();
+const pending = new Map<number, { amount: number; recipient: string }>();
 
 const adminIds = parseAdminIds(process.env.ADMIN_IDS);
 if (adminIds.length === 0) {
@@ -31,8 +32,16 @@ bot.use(async (ctx, next) => {
 });
 
 bot.command("start", (ctx) =>
-  ctx.reply('Hello! Tell me who to send money to, for example: "send R500 to Mama"')
+  ctx.reply(
+    'Hello! Tell me who to send money to, for example: "send R500 to Mama".\n' +
+      "Reply YES to confirm, or use /cancel to abort a pending transfer."
+  )
 );
+
+bot.command("cancel", (ctx) => {
+  const had = ctx.from ? pending.delete(ctx.from.id) : false;
+  return ctx.reply(had ? "Cancelled — nothing was sent." : "There was nothing to cancel.");
+});
 
 bot.on("message:text", async (ctx) => {
   const id = ctx.from.id;
@@ -43,19 +52,24 @@ bot.on("message:text", async (ctx) => {
     pending.delete(id);
     if (/^yes$/i.test(text)) {
       // TODO: call sendUsdc here once the sponsor wallet is funded
-      return ctx.reply(`Done (demo mode). R${waiting.amount} sent to ${waiting.name}.`);
+      return ctx.reply(`Done (demo mode). R${waiting.amount} sent to ${waiting.recipient}.`);
     }
     return ctx.reply("Okay, I cancelled it. Nothing was sent.");
   }
 
-  const m = text.match(/send\s+R?\s*(\d+(?:\.\d+)?)\s+to\s+(.+)/i);
-  if (!m) {
+  const request = parsePaymentRequest(text);
+  if (!request) {
     return ctx.reply('I did not understand. Try: "send R500 to Mama"');
   }
-  const amount = Number(m[1]);
-  const name = m[2].trim();
-  pending.set(id, { amount, name });
-  return ctx.reply(`Send R${amount} to ${name}? Reply YES to confirm, or anything else to cancel.`);
+  const problem = validateAmount(request.amount);
+  if (problem) {
+    return ctx.reply(problem);
+  }
+
+  pending.set(id, request);
+  return ctx.reply(
+    `Send R${request.amount} to ${request.recipient}? Reply YES to confirm, anything else (or /cancel) to abort.`
+  );
 });
 
 bot.catch((err) => {
