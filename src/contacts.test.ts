@@ -1,6 +1,6 @@
 import fs from "fs";
-import { Keypair } from "@solana/web3.js";
-import { knownNames, loadContacts, looksLikeAddress, lookupContact } from "./contacts";
+import { Keypair, PublicKey } from "@solana/web3.js";
+import { Contacts, knownNames, loadContacts, looksLikeAddress, lookupContact, resolveRecipient } from "./contacts";
 
 let failures = 0;
 function check(name: string, actual: unknown, expected: unknown) {
@@ -48,6 +48,36 @@ fs.rmSync(TMP, { force: true });
 check("valid address accepted", looksLikeAddress(addr1), true);
 check("random text rejected", looksLikeAddress("Mama"), false);
 check("too short rejected", looksLikeAddress("123"), false);
+
+// resolveRecipient: name -> wallet, or raw address -> wallet
+const some: Contacts = new Map([["mama", { label: "Mama", address: new PublicKey(addr1) }]]);
+const resolvedName = resolveRecipient(some, "MAMA");
+check("resolves contact name", resolvedName.ok && resolvedName.label, "Mama");
+check(
+  "resolved contact address",
+  resolvedName.ok ? resolvedName.recipient.toBase58() : null,
+  addr1
+);
+
+const resolvedRaw = resolveRecipient(some, addr2);
+check(
+  "resolves raw address",
+  resolvedRaw.ok ? resolvedRaw.recipient.toBase58() : null,
+  addr2
+);
+check("raw address label is shortened", resolvedRaw.ok && resolvedRaw.label, `${addr2.slice(0, 4)}…${addr2.slice(-4)}`);
+
+const unknown = resolveRecipient(some, "Tata");
+check("unknown contact fails", unknown.ok, false);
+check("unknown error lists names", !unknown.ok && unknown.error.includes("Mama"), true);
+check(
+  "no contacts -> error explains file",
+  (() => {
+    const r = resolveRecipient(new Map(), "Mama");
+    return !r.ok && r.error.includes("contacts.json");
+  })(),
+  true
+);
 
 if (failures > 0) {
   console.error(`\n${failures} test(s) failed`);

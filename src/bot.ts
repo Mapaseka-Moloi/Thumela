@@ -1,7 +1,11 @@
 import "dotenv/config";
+import fs from "fs";
+import { PublicKey } from "@solana/web3.js";
 import { Bot, GrammyError } from "grammy";
 import { isAuthorized, parseAdminIds } from "./auth";
+import { knownNames, loadContacts, resolveRecipient } from "./contacts";
 import { parsePaymentRequest, validateAmount } from "./parser";
+import { paths, transferUsdc } from "./transfer";
 
 const token = process.env.BOT_TOKEN?.trim();
 if (!token || /^(paste_|your_|xxx|changeme)/i.test(token)) {
@@ -15,10 +19,28 @@ if (!token || /^(paste_|your_|xxx|changeme)/i.test(token)) {
 }
 
 const bot = new Bot(token);
-const pending = new Map<number, { amount: number; recipient: string }>();
 
-const adminIds = parseAdminIds(process.env.ADMIN_IDS);
-if (adminIds.length === 0) {
+interface Pending {
+  amount: number;
+  recipient: PublicKey;
+  label: string;
+}
+const pending = new Map<number, Pending>();
+
+const contacts = loadContacts();
+if (contacts.size === 0) {
+  console.warn(
+    'contacts.json has no usable contacts — nobody can be paid yet.\n' +
+      'Create contacts.json next to package.json: { "Mama": "<solana address>" }\n' +
+      "(see contacts.example.json)"
+  );
+}
+
+if (!fs.existsSync(paths.mint())) {
+  console.warn(`WARNING: ${paths.mint()} is missing — transfers will fail. Run: npm run setup`);
+}
+
+const adminIds = parseAdminIds(process.env.ADMIN_IDS);if (adminIds.length === 0) {
   console.warn(
     "WARNING: ADMIN_IDS is not set in .env — nobody is allowed to use the bot.\n" +
       "Message @userinfobot in Telegram to get your ID, then set ADMIN_IDS=your_id"
@@ -31,12 +53,14 @@ bot.use(async (ctx, next) => {
   if (ctx.message?.text) await ctx.reply("This bot is private. Ask the owner to add your ID.");
 });
 
-bot.command("start", (ctx) =>
-  ctx.reply(
+bot.command("start", (ctx) => {
+  const names = knownNames(contacts);
+  return ctx.reply(
     'Hello! Tell me who to send money to, for example: "send R500 to Mama".\n' +
-      "Reply YES to confirm, or use /cancel to abort a pending transfer."
-  )
-);
+      "Reply YES to confirm, or use /cancel to abort a pending transfer." +
+      (names.length ? `\nKnown contacts: ${names.join(", ")}` : "")
+  );
+});
 
 bot.command("cancel", (ctx) => {
   const had = ctx.from ? pending.delete(ctx.from.id) : false;
@@ -50,11 +74,27 @@ bot.on("message:text", async (ctx) => {
   const waiting = pending.get(id);
   if (waiting) {
     pending.delete(id);
-    if (/^yes$/i.test(text)) {
-      // TODO: call sendUsdc here once the sponsor wallet is funded
-      return ctx.reply(`Done (demo mode). R${waiting.amount} sent to ${waiting.recipient}.`);
+    if (!/^yes$/i.test(text)) {
+      return ctx.reply("Okay, I cancelled it. Nothing was sent.");
     }
-    return ctx.reply("Okay, I cancelled it. Nothing was sent.");
+
+    const receipt = await ctx.reply(`Sending R${waiting.amount} to ${waiting.label}…`);
+    try {
+      const sig = await transferUsdc(waiting.amount, waiting.recipient);
+      return ctx.api.editMessageText(
+        ctx.chat.id,
+        receipt.message_id,
+        `✅ Sent R${waiting.amount} to ${waiting.label}.\n` +
+          `https://explorer.solana.com/tx/${sig}?cluster=devnet`
+      );
+    } catch (err) {
+      console.error("Transfer failed:", err);
+      return ctx.api.editMessageText(
+        ctx.chat.id,
+        receipt.message_id,
+        `⚠️ Could not send: ${(err as Error).message ?? err}`
+      );
+    }
   }
 
   const request = parsePaymentRequest(text);
@@ -66,9 +106,15 @@ bot.on("message:text", async (ctx) => {
     return ctx.reply(problem);
   }
 
-  pending.set(id, request);
+  // Resolve "Mama" to a wallet: contacts.json first, then a raw base58 address.
+  const resolved = resolveRecipient(contacts, request.recipient);
+  if (!resolved.ok) {
+    return ctx.reply(resolved.error);
+  }
+
+  pending.set(id, { amount: request.amount, recipient: resolved.recipient, label: resolved.label });
   return ctx.reply(
-    `Send R${request.amount} to ${request.recipient}? Reply YES to confirm, anything else (or /cancel) to abort.`
+    `Send R${request.amount} to ${resolved.label}? Reply YES to confirm, anything else (or /cancel) to abort.`
   );
 });
 

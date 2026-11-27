@@ -58,3 +58,30 @@ export function looksLikeAddress(text: string): boolean {
 export function knownNames(contacts: Contacts): string[] {
   return [...contacts.values()].map((c) => c.label).sort();
 }
+
+export type Resolution =
+  | { ok: true; recipient: PublicKey; label: string }
+  | { ok: false; error: string };
+
+/**
+ * Turns the free text after "to ..." into a wallet address:
+ * first a contacts.json match, otherwise a bare base58 address.
+ */
+export function resolveRecipient(contacts: Contacts, text: string): Resolution {
+  const contact = lookupContact(contacts, text);
+  if (contact) return { ok: true, recipient: contact.address, label: contact.label };
+
+  if (looksLikeAddress(text)) {
+    return { ok: true, recipient: new PublicKey(text), label: `${text.slice(0, 4)}…${text.slice(-4)}` };
+  }
+
+  const names = knownNames(contacts);
+  return {
+    ok: false,
+    error:
+      `I don't know who "${text}" is.\n` +
+      (names.length
+        ? `Known contacts: ${names.join(", ")}.\nAdd new people to contacts.json.`
+        : 'Create contacts.json with { "Mama": "<solana address>" } — see contacts.example.json.'),
+  };
+}
