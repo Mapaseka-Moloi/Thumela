@@ -2,9 +2,12 @@
   "name": "thumela",
   "version": "1.0.0",
   "description": "",
-  "main": "index.js",
+  "main": "src/bot.ts",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "start": "tsx src/bot.ts",
+    "setup": "tsx src/setup.ts",
+    "send": "tsx src/test.ts",
+    "typecheck": "tsc --noEmit"
   },
   "repository": {
     "type": "git",
