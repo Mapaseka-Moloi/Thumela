@@ -10,10 +10,22 @@ import { connection } from "./config";
 /** Minimum sponsor balance we insist on before paying a fee (0.01 SOL). */
 const MIN_SPONSOR_LAMPORTS = 10_000_000;
 
+const formatRand = (units: number, decimals: number) =>
+  (units / 10 ** decimals).toLocaleString("en-ZA", { maximumFractionDigits: decimals });
+
+/** Returns the owner's spendable balance in Rand (0 if the account is not initialized yet). */
+export async function getBalance(owner: PublicKey, mint: PublicKey): Promise<number> {
+  const decimals = (await getMint(connection, mint)).decimals;
+  const ata = getAssociatedTokenAddressSync(mint, owner);
+  const bal = await connection.getTokenAccountBalance(ata).catch(() => null);
+  if (!bal) return 0;
+  return Number(bal.value.amount) / 10 ** decimals;
+}
+
 /**
  * The sponsor pays all fees, so the sender never needs SOL.
- * Checks balances first so the caller gets a readable error instead of a
- * raw "insufficient funds" from the RPC layer.
+ * Checks balances first so the caller gets a readable, jargon-free error
+ * instead of a raw RPC failure.
  */
 export async function sendUsdc(
   sponsor: Keypair, sender: Keypair, recipient: PublicKey, mint: PublicKey, amount: number
@@ -24,7 +36,7 @@ export async function sendUsdc(
 
   const decimals = (await getMint(connection, mint)).decimals;
   const units = Math.round(amount * 10 ** decimals);
-  if (units <= 0) throw new Error(`R${amount} is too small to transfer at ${decimals} decimals.`);
+  if (units <= 0) throw new Error(`R${amount} is too small to transfer.`);
 
   const from = getAssociatedTokenAddressSync(mint, sender.publicKey);
   const to = getAssociatedTokenAddressSync(mint, recipient);
@@ -32,20 +44,21 @@ export async function sendUsdc(
   // --- pre-flight ---------------------------------------------------
   const senderBalance = await connection.getTokenAccountBalance(from).catch(() => null);
   if (!senderBalance) {
-    throw new Error("The sender has no USDC account. Run: npm run setup");
+    console.error("Sender has no token account. Run: npm run setup");
+    throw new Error("Your account is not activated yet. Please contact support.");
   }
   const available = Number(senderBalance.value.amount);
   if (available < units) {
-    const show = (u: number) => (u / 10 ** decimals).toLocaleString("en-ZA", { maximumFractionDigits: decimals });
-    throw new Error(`Sender only has ${show(available)} USDC, but R${amount} was requested.`);
+    throw new Error(`You only have R${formatRand(available, decimals)} available, but R${amount} was requested.`);
   }
 
   const sponsorLamports = await connection.getBalance(sponsor.publicKey);
   if (sponsorLamports < MIN_SPONSOR_LAMPORTS) {
-    throw new Error(
-      `Sponsor wallet needs SOL for fees (has ${(sponsorLamports / 1e9).toFixed(4)} SOL). ` +
-        "Fund it at https://faucet.solana.com"
+    console.error(
+      `Sponsor wallet ${sponsor.publicKey.toBase58()} needs SOL for fees ` +
+        `(has ${(sponsorLamports / 1e9).toFixed(4)} SOL). Fund at https://faucet.solana.com`
     );
+    throw new Error("Transfer service is temporarily unavailable. Please try again shortly.");
   }
 
   // --- send ---------------------------------------------------------

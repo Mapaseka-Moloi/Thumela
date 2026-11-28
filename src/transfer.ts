@@ -1,7 +1,7 @@
 import fs from "fs";
 import { PublicKey } from "@solana/web3.js";
 import { readKeypair } from "./config";
-import { sendUsdc } from "./sendUsdc";
+import { getBalance, sendUsdc } from "./sendUsdc";
 
 const env = (name: string, fallback: string) => process.env[name]?.trim() || fallback;
 
@@ -33,4 +33,11 @@ export async function transferUsdc(amount: number, recipient: PublicKey): Promis
   const sender = readKeypair(paths.sender());
   const mint = loadMint();
   return sendUsdc(sponsor, sender, recipient, mint, amount);
+}
+
+/** Returns the sender's current balance in Rand. */
+export async function getSenderBalance(): Promise<number> {
+  const sender = readKeypair(paths.sender());
+  const mint = loadMint();
+  return getBalance(sender.publicKey, mint);
 }
