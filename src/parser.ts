@@ -3,24 +3,36 @@ export interface PaymentRequest {
   recipient: string;
 }
 
-const REQUEST = /^send\s+R?\s*(\d+(?:\.\d+)?)\s+to\s+(.+)$/i;
+const AMOUNT_FIRST = /^(?:send|pay|transfer)\s+R?\s*(\d+(?:\.\d+)?)\s+to\s+(.+)$/i;
+const RECIPIENT_FIRST = /^(?:send|pay)\s+(.+?)\s+R?\s*(\d+(?:\.\d+)?)$/i;
 
 /** Max transfer allowed by the bot, in rand. */
 export const MAX_AMOUNT = 1_000_000;
 
 /**
- * Parses "send R500 to Mama" (also accepts "send 500 to Mama").
+ * Parses natural payment requests such as "send R500 to Mama",
+ * "transfer 500 to Mama", or "pay Mama R500".
  * Returns null when the text is not a payment request at all.
  */
 export function parsePaymentRequest(text: string): PaymentRequest | null {
-  const m = REQUEST.exec(text.trim());
-  if (!m) return null;
+  const trimmed = text.trim();
+  const amountFirst = AMOUNT_FIRST.exec(trimmed);
+  if (amountFirst) {
+    const amount = Number(amountFirst[1]);
+    const recipient = amountFirst[2].trim();
+    if (!Number.isFinite(amount) || recipient.length === 0) return null;
+    return { amount, recipient };
+  }
 
-  const amount = Number(m[1]);
-  const recipient = m[2].trim();
-  if (!Number.isFinite(amount) || recipient.length === 0) return null;
+  const recipientFirst = RECIPIENT_FIRST.exec(trimmed);
+  if (recipientFirst) {
+    const recipient = recipientFirst[1].trim();
+    const amount = Number(recipientFirst[2]);
+    if (!Number.isFinite(amount) || recipient.length === 0) return null;
+    return { amount, recipient };
+  }
 
-  return { amount, recipient };
+  return null;
 }
 
 /**

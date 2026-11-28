@@ -18,6 +18,9 @@ check("parses without prefix", parsePaymentRequest("send 500 to Mama"), { amount
 check("parses decimals", parsePaymentRequest("send R25.50 to Uncle Sipho"), { amount: 25.5, recipient: "Uncle Sipho" });
 check("is case insensitive", parsePaymentRequest("SEND r75 TO mom"), { amount: 75, recipient: "mom" });
 check("tolerates extra spaces", parsePaymentRequest("send   R500   to   Mama"), { amount: 500, recipient: "Mama" });
+check("parses pay recipient first", parsePaymentRequest("pay Mama R500"), { amount: 500, recipient: "Mama" });
+check("parses pay multi-word recipient", parsePaymentRequest("pay Uncle Sipho 25.50"), { amount: 25.5, recipient: "Uncle Sipho" });
+check("parses transfer phrasing", parsePaymentRequest("transfer R120 to Bob"), { amount: 120, recipient: "Bob" });
 check("rejects greeting", parsePaymentRequest("hello"), null);
 check("rejects missing recipient", parsePaymentRequest("send R500 to "), null);
 check("rejects missing amount", parsePaymentRequest("send to Mama"), null);
