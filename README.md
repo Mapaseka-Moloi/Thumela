@@ -70,6 +70,7 @@ Thumela hides all blockchain complexity from the user — it feels like everyday
 /start or /help      -> welcome + simple examples
 balance / /balance   -> 💰 Available balance: R1,000
 contacts / /contacts -> 👥 Saved contacts: Alice, Bob
+🎙️ Voice note        -> say "send R50 to Bob" (when GEMINI_API_KEY / GROQ_API_KEY / OPENAI_API_KEY is set)
 send R500 to Mama    -> Send R500 to Mama? [✅ Confirm R500] [❌ Cancel]
 pay Mama R500        -> also works!
 [✅ Confirm] or YES  -> ✅ Sent R500 to Mama + Ref + Remaining balance + [🔍 View Verification]

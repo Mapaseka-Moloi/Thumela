@@ -5,6 +5,7 @@ import { getAssociatedTokenAddressSync } from "@solana/spl-token";
 import { connection, readKeypair } from "./config";
 import { knownNames, loadContacts } from "./contacts";
 import { loadMint, paths } from "./transfer";
+import { detectVoiceProvider } from "./voice";
 
 type State = "ok" | "warn" | "fail";
 const results: Array<{ state: State; label: string; detail: string }> = [];
@@ -31,6 +32,13 @@ async function main() {
     admins.length ? "ok" : "fail",
     "ADMIN_IDS",
     admins.length ? `${admins.length} admin(s)` : "unset — nobody may use the bot (message @userinfobot for your ID)"
+  );
+
+  const voice = detectVoiceProvider();
+  record(
+    voice ? "ok" : "warn",
+    "voice notes",
+    voice ? `enabled (${voice})` : "optional — set GEMINI_API_KEY, GROQ_API_KEY, or OPENAI_API_KEY to enable"
   );
 
   // --- contacts -------------------------------------------------------
