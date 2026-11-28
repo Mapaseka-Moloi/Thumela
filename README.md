@@ -64,10 +64,15 @@ so a typo in the file never crashes the bot.
 
 ## Talking to the bot
 
+Thumela hides all blockchain complexity from the user — it feels like everyday mobile money inside Telegram, while settling gaslessly on Solana devnet under the hood:
+
 ```
-/start               -> greeting + known contacts
-send R500 to Mama    -> Send R500 to Mama? Reply YES to confirm...
-YES                  -> Sending R500 to Mama… then ✅ with the explorer link
+/start or /help      -> welcome + simple examples
+balance / /balance   -> 💰 Available balance: R1,000
+contacts / /contacts -> 👥 Saved contacts: Alice, Bob
+send R500 to Mama    -> Send R500 to Mama? [✅ Confirm R500] [❌ Cancel]
+pay Mama R500        -> also works!
+[✅ Confirm] or YES  -> ✅ Sent R500 to Mama + Ref + Remaining balance + [🔍 View Verification]
 /cancel              -> aborts a pending transfer
 send R0 to Mama      -> rejected (amount validation)
 send to Mama         -> rejected (no amount)
