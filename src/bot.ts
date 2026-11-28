@@ -230,7 +230,7 @@ bot.on(["message:voice", "message:audio"], async (ctx) => {
     if (!file.file_path) throw new Error("Telegram did not return an audio file path.");
 
     const fileUrl = `https://api.telegram.org/file/bot${token}/${file.file_path}`;
-    const res = await fetch(fileUrl, { signal: AbortSignal.timeout(20_000) });
+    const res = await fetch(fileUrl);
     if (!res.ok) throw new Error(`Could not download voice note (${res.status}).`);
 
     const audio = Buffer.from(await res.arrayBuffer());

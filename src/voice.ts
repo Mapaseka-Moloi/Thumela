@@ -65,7 +65,6 @@ async function transcribeWithGemini(
   const res = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    signal: AbortSignal.timeout(20_000),
     body: JSON.stringify({
       contents: [
         {
@@ -118,7 +117,6 @@ async function transcribeWithWhisper(
   const res = await fetch(endpoint, {
     method: "POST",
     headers: { Authorization: `Bearer ${apiKey}` },
-    signal: AbortSignal.timeout(20_000),
     body: form,
   });
 
