@@ -6,6 +6,7 @@ import { isAuthorized, parseAdminIds } from "./auth";
 import { knownNames, loadContacts, resolveRecipient } from "./contacts";
 import { parsePaymentRequest, validateAmount } from "./parser";
 import { getSenderBalance, paths, transferUsdc } from "./transfer";
+import { detectVoiceProvider, transcribeAudio } from "./voice";
 
 const token = process.env.BOT_TOKEN?.trim();
 if (!token || /^(paste_|your_|xxx|changeme)/i.test(token)) {
@@ -55,13 +56,17 @@ const shortRef = (sig: string) => `${sig.slice(0, 4)}…${sig.slice(-4)}`;
 
 function welcomeText(): string {
   const names = knownNames(contacts);
+  const voiceLine = detectVoiceProvider()
+    ? '\n• Or send a 🎙️ voice note: "send R50 to Bob"'
+    : "";
   return (
     "👋 Welcome to Thumela — instant money transfers, right in chat.\n\n" +
     "Just type what you want to do:\n" +
     '• "send R50 to Bob" or "pay Bob R50"\n' +
     '• "balance" — check your available balance\n' +
-    '• "contacts" — see people you can pay\n\n' +
-    "Zero fees to send. Instant confirmation." +
+    '• "contacts" — see people you can pay' +
+    voiceLine +
+    "\n\nZero fees to send. Instant confirmation." +
     (names.length ? `\n\nSaved contacts: ${names.join(", ")}` : "")
   );
 }
@@ -112,6 +117,54 @@ async function executeTransfer(ctx: Context, chatId: number, messageId: number, 
   }
 }
 
+async function handleUserText(ctx: Context, userId: number, chatId: number, rawText: string) {
+  const text = rawText.trim();
+
+  const waiting = pending.get(userId);
+  if (waiting) {
+    pending.delete(userId);
+    if (!/^yes$/i.test(text)) {
+      return ctx.reply("Okay, I cancelled it. Nothing was sent.");
+    }
+    const receipt = await ctx.reply(`⏳ Sending ${formatRand(waiting.amount)} to ${waiting.label}…`);
+    return executeTransfer(ctx, chatId, receipt.message_id, waiting);
+  }
+
+  if (/^(?:my\s+|check\s+)?balance$/i.test(text)) {
+    return replyBalance(ctx);
+  }
+  if (/^(?:my\s+)?contacts$/i.test(text)) {
+    return replyContacts(ctx);
+  }
+
+  const request = parsePaymentRequest(text);
+  if (!request) {
+    return ctx.reply(
+      'I didn\'t catch that. Try:\n• "send R50 to Bob"\n• "pay Bob R50"\n• "balance"'
+    );
+  }
+  const problem = validateAmount(request.amount);
+  if (problem) {
+    return ctx.reply(problem);
+  }
+
+  // Resolve "Mama" to a wallet: contacts.json first, then a raw base58 address.
+  const resolved = resolveRecipient(contacts, request.recipient);
+  if (!resolved.ok) {
+    return ctx.reply(resolved.error);
+  }
+
+  pending.set(userId, { amount: request.amount, recipient: resolved.recipient, label: resolved.label });
+  const confirmKeyboard = new InlineKeyboard()
+    .text(`✅ Confirm ${formatRand(request.amount)}`, "confirm_send")
+    .text("❌ Cancel", "cancel_send");
+
+  return ctx.reply(
+    `Send ${formatRand(request.amount)} to ${resolved.label}?\nNo transfer fee.`,
+    { reply_markup: confirmKeyboard }
+  );
+}
+
 // Everything below this middleware is admin-only.
 bot.use(async (ctx, next) => {
   if (isAuthorized(adminIds, ctx.from?.id)) return next();
@@ -119,7 +172,9 @@ bot.use(async (ctx, next) => {
     await ctx.answerCallbackQuery({ text: "This bot is private.", show_alert: true });
     return;
   }
-  if (ctx.message?.text) await ctx.reply("This bot is private. Ask the owner to add your ID.");
+  if (ctx.message?.text || ctx.message?.voice || ctx.message?.audio) {
+    await ctx.reply("This bot is private. Ask the owner to add your ID.");
+  }
 });
 
 bot.command(["start", "help"], (ctx) => ctx.reply(welcomeText()));
@@ -158,53 +213,36 @@ bot.callbackQuery("cancel_send", async (ctx) => {
   }
 });
 
-bot.on("message:text", async (ctx) => {
-  const id = ctx.from.id;
-  const text = ctx.message.text.trim();
+bot.on("message:text", (ctx) => handleUserText(ctx, ctx.from.id, ctx.chat.id, ctx.message.text));
 
-  const waiting = pending.get(id);
-  if (waiting) {
-    pending.delete(id);
-    if (!/^yes$/i.test(text)) {
-      return ctx.reply("Okay, I cancelled it. Nothing was sent.");
-    }
-    const receipt = await ctx.reply(`⏳ Sending ${formatRand(waiting.amount)} to ${waiting.label}…`);
-    return executeTransfer(ctx, ctx.chat.id, receipt.message_id, waiting);
+bot.on(["message:voice", "message:audio"], async (ctx) => {
+  if (!detectVoiceProvider()) {
+    return ctx.reply('🎙️ Voice notes are not enabled yet. Please type your message (e.g. "send R50 to Bob").');
   }
 
-  if (/^(?:my\s+|check\s+)?balance$/i.test(text)) {
-    return replyBalance(ctx);
-  }
-  if (/^(?:my\s+)?contacts$/i.test(text)) {
-    return replyContacts(ctx);
-  }
+  const status = await ctx.reply("🎙️ Listening…");
+  try {
+    const file = await ctx.getFile();
+    if (!file.file_path) throw new Error("Telegram did not return an audio file path.");
 
-  const request = parsePaymentRequest(text);
-  if (!request) {
-    return ctx.reply(
-      'I didn\'t catch that. Try:\n• "send R50 to Bob"\n• "pay Bob R50"\n• "balance"'
+    const fileUrl = `https://api.telegram.org/file/bot${token}/${file.file_path}`;
+    const res = await fetch(fileUrl);
+    if (!res.ok) throw new Error(`Could not download voice note (${res.status}).`);
+
+    const audio = Buffer.from(await res.arrayBuffer());
+    const mimeType = ctx.message.voice?.mime_type || ctx.message.audio?.mime_type || "audio/ogg";
+    const transcript = await transcribeAudio(audio, mimeType);
+
+    await ctx.api.editMessageText(ctx.chat.id, status.message_id, `🎙️ Heard: "${transcript}"`);
+    return handleUserText(ctx, ctx.from.id, ctx.chat.id, transcript);
+  } catch (err) {
+    console.error("Voice note failed:", err);
+    return ctx.api.editMessageText(
+      ctx.chat.id,
+      status.message_id,
+      "⚠️ Couldn't process that voice note. Please try again or type your message."
     );
   }
-  const problem = validateAmount(request.amount);
-  if (problem) {
-    return ctx.reply(problem);
-  }
-
-  // Resolve "Mama" to a wallet: contacts.json first, then a raw base58 address.
-  const resolved = resolveRecipient(contacts, request.recipient);
-  if (!resolved.ok) {
-    return ctx.reply(resolved.error);
-  }
-
-  pending.set(id, { amount: request.amount, recipient: resolved.recipient, label: resolved.label });
-  const confirmKeyboard = new InlineKeyboard()
-    .text(`✅ Confirm ${formatRand(request.amount)}`, "confirm_send")
-    .text("❌ Cancel", "cancel_send");
-
-  return ctx.reply(
-    `Send ${formatRand(request.amount)} to ${resolved.label}?\nNo transfer fee.`,
-    { reply_markup: confirmKeyboard }
-  );
 });
 
 bot.catch((err) => {
