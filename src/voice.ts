@@ -32,7 +32,8 @@ export async function transcribeAudio(
 
   let text: string;
   if (provider === "gemini") {
-    text = await transcribeWithGemini(audio, mimeType, env.GEMINI_API_KEY!.trim());
+    const model = env.GEMINI_MODEL?.trim() || "gemini-3.8-flash";
+    text = await transcribeWithGemini(audio, mimeType, env.GEMINI_API_KEY!.trim(), model);
   } else if (provider === "groq") {
     text = await transcribeWithWhisper(
       audio,
@@ -54,8 +55,13 @@ export async function transcribeAudio(
   return normalizeTranscript(text);
 }
 
-async function transcribeWithGemini(audio: Buffer, mimeType: string, apiKey: string): Promise<string> {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+async function transcribeWithGemini(
+  audio: Buffer,
+  mimeType: string,
+  apiKey: string,
+  model: string
+): Promise<string> {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
   const res = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
