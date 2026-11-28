@@ -1,11 +1,11 @@
 import "dotenv/config";
 import fs from "fs";
 import { PublicKey } from "@solana/web3.js";
-import { Bot, GrammyError } from "grammy";
+import { Bot, Context, GrammyError, InlineKeyboard } from "grammy";
 import { isAuthorized, parseAdminIds } from "./auth";
 import { knownNames, loadContacts, resolveRecipient } from "./contacts";
 import { parsePaymentRequest, validateAmount } from "./parser";
-import { paths, transferUsdc } from "./transfer";
+import { getSenderBalance, paths, transferUsdc } from "./transfer";
 
 const token = process.env.BOT_TOKEN?.trim();
 if (!token || /^(paste_|your_|xxx|changeme)/i.test(token)) {
@@ -48,24 +48,114 @@ if (adminIds.length === 0) {
   );
 }
 
+const formatRand = (amount: number) =>
+  `R${amount.toLocaleString("en-ZA", { minimumFractionDigits: amount % 1 === 0 ? 0 : 2, maximumFractionDigits: 2 })}`;
+
+const shortRef = (sig: string) => `${sig.slice(0, 4)}…${sig.slice(-4)}`;
+
+function welcomeText(): string {
+  const names = knownNames(contacts);
+  return (
+    "👋 Welcome to Thumela — instant money transfers, right in chat.\n\n" +
+    "Just type what you want to do:\n" +
+    '• "send R50 to Bob" or "pay Bob R50"\n' +
+    '• "balance" — check your available balance\n' +
+    '• "contacts" — see people you can pay\n\n' +
+    "Zero fees to send. Instant confirmation." +
+    (names.length ? `\n\nSaved contacts: ${names.join(", ")}` : "")
+  );
+}
+
+async function replyBalance(ctx: Context) {
+  try {
+    const balance = await getSenderBalance();
+    return ctx.reply(`💰 Available balance: ${formatRand(balance)}`);
+  } catch (err) {
+    console.error("Balance check failed:", err);
+    return ctx.reply("⚠️ Could not check your balance right now. Please try again shortly.");
+  }
+}
+
+function replyContacts(ctx: Context) {
+  const names = knownNames(contacts);
+  return ctx.reply(
+    names.length
+      ? `👥 Saved contacts: ${names.join(", ")}\n\nTry: "send R50 to ${names[0]}"`
+      : "No contacts are saved yet. You can still pay someone by pasting their payment ID."
+  );
+}
+
+async function executeTransfer(ctx: Context, chatId: number, messageId: number, waiting: Pending) {
+  await ctx.api.editMessageText(chatId, messageId, `⏳ Sending ${formatRand(waiting.amount)} to ${waiting.label}…`);
+  try {
+    const sig = await transferUsdc(waiting.amount, waiting.recipient);
+    const remaining = await getSenderBalance().catch(() => null);
+    const balanceLine = remaining !== null ? `\nRemaining balance: ${formatRand(remaining)}` : "";
+    const verifyKeyboard = new InlineKeyboard().url(
+      "🔍 View Verification",
+      `https://explorer.solana.com/tx/${sig}?cluster=devnet`
+    );
+
+    return ctx.api.editMessageText(
+      chatId,
+      messageId,
+      `✅ Sent ${formatRand(waiting.amount)} to ${waiting.label}\nRef: ${shortRef(sig)}${balanceLine}`,
+      { reply_markup: verifyKeyboard }
+    );
+  } catch (err) {
+    console.error("Transfer failed:", err);
+    return ctx.api.editMessageText(
+      chatId,
+      messageId,
+      `⚠️ Could not send: ${(err as Error).message ?? err}`
+    );
+  }
+}
+
 // Everything below this middleware is admin-only.
 bot.use(async (ctx, next) => {
   if (isAuthorized(adminIds, ctx.from?.id)) return next();
+  if (ctx.callbackQuery) {
+    await ctx.answerCallbackQuery({ text: "This bot is private.", show_alert: true });
+    return;
+  }
   if (ctx.message?.text) await ctx.reply("This bot is private. Ask the owner to add your ID.");
 });
 
-bot.command("start", (ctx) => {
-  const names = knownNames(contacts);
-  return ctx.reply(
-    'Hello! Tell me who to send money to, for example: "send R500 to Mama".\n' +
-      "Reply YES to confirm, or use /cancel to abort a pending transfer." +
-      (names.length ? `\nKnown contacts: ${names.join(", ")}` : "")
-  );
-});
+bot.command(["start", "help"], (ctx) => ctx.reply(welcomeText()));
+
+bot.command("balance", (ctx) => replyBalance(ctx));
+
+bot.command("contacts", (ctx) => replyContacts(ctx));
 
 bot.command("cancel", (ctx) => {
   const had = ctx.from ? pending.delete(ctx.from.id) : false;
   return ctx.reply(had ? "Cancelled — nothing was sent." : "There was nothing to cancel.");
+});
+
+bot.callbackQuery("confirm_send", async (ctx) => {
+  const id = ctx.from.id;
+  const waiting = pending.get(id);
+  if (!waiting) {
+    return ctx.answerCallbackQuery({ text: "This transfer request has expired." });
+  }
+  pending.delete(id);
+  await ctx.answerCallbackQuery();
+
+  const msg = ctx.callbackQuery.message;
+  if (!msg) return;
+  return executeTransfer(ctx, msg.chat.id, msg.message_id, waiting);
+});
+
+bot.callbackQuery("cancel_send", async (ctx) => {
+  const id = ctx.from.id;
+  pending.delete(id);
+  await ctx.answerCallbackQuery({ text: "Cancelled" });
+
+  const msg = ctx.callbackQuery.message;
+  if (msg) {
+    return ctx.api.editMessageText(msg.chat.id, msg.message_id, "Cancelled — nothing was sent.");
+  }
 });
 
 bot.on("message:text", async (ctx) => {
@@ -78,29 +168,22 @@ bot.on("message:text", async (ctx) => {
     if (!/^yes$/i.test(text)) {
       return ctx.reply("Okay, I cancelled it. Nothing was sent.");
     }
+    const receipt = await ctx.reply(`⏳ Sending ${formatRand(waiting.amount)} to ${waiting.label}…`);
+    return executeTransfer(ctx, ctx.chat.id, receipt.message_id, waiting);
+  }
 
-    const receipt = await ctx.reply(`Sending R${waiting.amount} to ${waiting.label}…`);
-    try {
-      const sig = await transferUsdc(waiting.amount, waiting.recipient);
-      return ctx.api.editMessageText(
-        ctx.chat.id,
-        receipt.message_id,
-        `✅ Sent R${waiting.amount} to ${waiting.label}.\n` +
-          `https://explorer.solana.com/tx/${sig}?cluster=devnet`
-      );
-    } catch (err) {
-      console.error("Transfer failed:", err);
-      return ctx.api.editMessageText(
-        ctx.chat.id,
-        receipt.message_id,
-        `⚠️ Could not send: ${(err as Error).message ?? err}`
-      );
-    }
+  if (/^(?:my\s+|check\s+)?balance$/i.test(text)) {
+    return replyBalance(ctx);
+  }
+  if (/^(?:my\s+)?contacts$/i.test(text)) {
+    return replyContacts(ctx);
   }
 
   const request = parsePaymentRequest(text);
   if (!request) {
-    return ctx.reply('I did not understand. Try: "send R500 to Mama"');
+    return ctx.reply(
+      'I didn\'t catch that. Try:\n• "send R50 to Bob"\n• "pay Bob R50"\n• "balance"'
+    );
   }
   const problem = validateAmount(request.amount);
   if (problem) {
@@ -114,8 +197,13 @@ bot.on("message:text", async (ctx) => {
   }
 
   pending.set(id, { amount: request.amount, recipient: resolved.recipient, label: resolved.label });
+  const confirmKeyboard = new InlineKeyboard()
+    .text(`✅ Confirm ${formatRand(request.amount)}`, "confirm_send")
+    .text("❌ Cancel", "cancel_send");
+
   return ctx.reply(
-    `Send R${request.amount} to ${resolved.label}? Reply YES to confirm, anything else (or /cancel) to abort.`
+    `Send ${formatRand(request.amount)} to ${resolved.label}?\nNo transfer fee.`,
+    { reply_markup: confirmKeyboard }
   );
 });
 
@@ -128,9 +216,7 @@ bot.catch((err) => {
   }
 });
 
-bot.start({ onStart: () => console.log("Bot is running (long polling)") })
-
-  .catch((err) => {
-    console.error("Failed to start bot:", err?.description ?? err);
-    process.exit(1);
-  });
+bot.start({ onStart: () => console.log("Bot is running (long polling)") }).catch((err) => {
+  console.error("Failed to start bot:", err?.description ?? err);
+  process.exit(1);
+});
