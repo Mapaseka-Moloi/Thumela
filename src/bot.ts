@@ -123,11 +123,14 @@ async function handleUserText(ctx: Context, userId: number, chatId: number, rawT
   const waiting = pending.get(userId);
   if (waiting) {
     pending.delete(userId);
-    if (!/^yes$/i.test(text)) {
+    if (/^yes$/i.test(text)) {
+      const receipt = await ctx.reply(`⏳ Sending ${formatRand(waiting.amount)} to ${waiting.label}…`);
+      return executeTransfer(ctx, chatId, receipt.message_id, waiting);
+    }
+    // If they sent a brand-new payment request instead of YES, process it below.
+    if (!parsePaymentRequest(text)) {
       return ctx.reply("Okay, I cancelled it. Nothing was sent.");
     }
-    const receipt = await ctx.reply(`⏳ Sending ${formatRand(waiting.amount)} to ${waiting.label}…`);
-    return executeTransfer(ctx, chatId, receipt.message_id, waiting);
   }
 
   if (/^(?:my\s+|check\s+)?balance$/i.test(text)) {
@@ -216,6 +219,7 @@ bot.callbackQuery("cancel_send", async (ctx) => {
 bot.on("message:text", (ctx) => handleUserText(ctx, ctx.from.id, ctx.chat.id, ctx.message.text));
 
 bot.on(["message:voice", "message:audio"], async (ctx) => {
+  console.log(`Received voice/audio message from ${ctx.from.id}`);
   if (!detectVoiceProvider()) {
     return ctx.reply('🎙️ Voice notes are not enabled yet. Please type your message (e.g. "send R50 to Bob").');
   }
@@ -226,12 +230,13 @@ bot.on(["message:voice", "message:audio"], async (ctx) => {
     if (!file.file_path) throw new Error("Telegram did not return an audio file path.");
 
     const fileUrl = `https://api.telegram.org/file/bot${token}/${file.file_path}`;
-    const res = await fetch(fileUrl);
+    const res = await fetch(fileUrl, { signal: AbortSignal.timeout(20_000) });
     if (!res.ok) throw new Error(`Could not download voice note (${res.status}).`);
 
     const audio = Buffer.from(await res.arrayBuffer());
     const mimeType = ctx.message.voice?.mime_type || ctx.message.audio?.mime_type || "audio/ogg";
     const transcript = await transcribeAudio(audio, mimeType);
+    console.log(`Transcribed voice note: "${transcript}"`);
 
     await ctx.api.editMessageText(ctx.chat.id, status.message_id, `🎙️ Heard: "${transcript}"`);
     return handleUserText(ctx, ctx.from.id, ctx.chat.id, transcript);
