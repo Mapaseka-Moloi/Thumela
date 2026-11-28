@@ -8,7 +8,7 @@
     "setup": "tsx src/setup.ts",
     "send": "tsx src/test.ts",
     "doctor": "tsx src/doctor.ts",
-    "test": "tsx src/parser.test.ts && tsx src/auth.test.ts && tsx src/contacts.test.ts",
+    "test": "tsx src/parser.test.ts && tsx src/auth.test.ts && tsx src/contacts.test.ts && tsx src/voice.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "repository": {
