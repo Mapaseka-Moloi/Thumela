@@ -40,7 +40,8 @@ if (!fs.existsSync(paths.mint())) {
   console.warn(`WARNING: ${paths.mint()} is missing — transfers will fail. Run: npm run setup`);
 }
 
-const adminIds = parseAdminIds(process.env.ADMIN_IDS);if (adminIds.length === 0) {
+const adminIds = parseAdminIds(process.env.ADMIN_IDS);
+if (adminIds.length === 0) {
   console.warn(
     "WARNING: ADMIN_IDS is not set in .env — nobody is allowed to use the bot.\n" +
       "Message @userinfobot in Telegram to get your ID, then set ADMIN_IDS=your_id"
@@ -127,8 +128,8 @@ bot.catch((err) => {
   }
 });
 
-bot.start()
-  .then(() => console.log("Bot is running (long polling)"))
+bot.start({ onStart: () => console.log("Bot is running (long polling)") })
+
   .catch((err) => {
     console.error("Failed to start bot:", err?.description ?? err);
     process.exit(1);
