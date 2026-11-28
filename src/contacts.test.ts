@@ -71,10 +71,10 @@ const unknown = resolveRecipient(some, "Tata");
 check("unknown contact fails", unknown.ok, false);
 check("unknown error lists names", !unknown.ok && unknown.error.includes("Mama"), true);
 check(
-  "no contacts -> error explains file",
+  "no contacts -> error is friendly",
   (() => {
     const r = resolveRecipient(new Map(), "Mama");
-    return !r.ok && r.error.includes("contacts.json");
+    return !r.ok && r.error.includes("No contacts are saved yet");
   })(),
   true
 );

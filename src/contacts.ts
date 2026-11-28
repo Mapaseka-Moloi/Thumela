@@ -79,9 +79,9 @@ export function resolveRecipient(contacts: Contacts, text: string): Resolution {
   return {
     ok: false,
     error:
-      `I don't know who "${text}" is.\n` +
+      `I couldn't find "${text}" in your contacts.\n` +
       (names.length
-        ? `Known contacts: ${names.join(", ")}.\nAdd new people to contacts.json.`
-        : 'Create contacts.json with { "Mama": "<solana address>" } — see contacts.example.json.'),
+        ? `Saved contacts: ${names.join(", ")}\nOr paste their payment ID directly.`
+        : "No contacts are saved yet. Paste a recipient's payment ID directly."),
   };
 }
