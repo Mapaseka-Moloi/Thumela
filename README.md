@@ -35,6 +35,7 @@ Without `ADMIN_IDS` the bot refuses everyone, by design.
 | `npm run doctor`    | Checks .env, wallets, mint, RPC and balances — lists what's blocking you |
 | `npm test`          | Unit tests for parsing, auth and contacts                |
 | `npm run typecheck` | Type-checks the project (`tsc --noEmit`)                  |
+| `npm run deploy:env`| Prints the env vars a host needs (from local keys)        |
 
 First-run order:
 
@@ -91,6 +92,60 @@ Only `ADMIN_IDS` may use the bot; everyone else gets "This bot is private."
   sponsor in plain English before anything is signed
 - decimals are read from the mint, not hard-coded
 
+## Deploy
+
+The bot and the website are deployed to **two different places**, because they
+are two different things:
+
+| Piece | Host | Why |
+| --- | --- | --- |
+| Telegram bot (`npm start`) | Render / Railway / Fly.io | Needs a long-running process (long polling) |
+| Landing page (`site/`) | Netlify | Static files only |
+
+### Why Netlify alone shows "Page not found"
+
+Netlify serves static files and short-lived functions. It cannot run
+`bot.start()`, and this repo has no `index.html` at the root, so Netlify deploys
+successfully with nothing to serve and returns a 404. `netlify.toml` now points
+Netlify at `site/`, which fixes the link. The bot still has to run elsewhere.
+
+### 1. Deploy the bot (Render, free)
+
+1. Push this repo to GitHub.
+2. Render → **New → Blueprint** → select the repo (it reads `render.yaml`).
+3. Generate the secret values locally:
+
+   ```bash
+   npm run deploy:env
+   ```
+
+   Copy each line into the matching Render environment variable
+   (`SPONSOR_KEYPAIR_JSON`, `SENDER_KEYPAIR_JSON`, `BOB_KEYPAIR_JSON`,
+   `MINT_ADDRESS`, `CONTACTS_JSON`). Add `BOT_TOKEN` and `ADMIN_IDS` too.
+   Keep that output private — it is your wallet secret.
+4. Deploy. Check `https://<your-service>.onrender.com/health` returns
+   `{"status":"ok",...}`, then message the bot on Telegram.
+
+`scripts/bootstrap.js` runs automatically via `npm run prestart` and writes
+`keys/*.json`, `mint.json` and `contacts.json` from those variables, so the
+gitignored files exist on the host too.
+
+Free Render instances sleep after 15 minutes without traffic. `render.yaml` sets
+`KEEP_ALIVE=1`, and `src/health.ts` pings its own `RENDER_EXTERNAL_URL` every 10
+minutes to stay awake. Set `KEEP_ALIVE=0` to disable.
+
+**Railway / Fly.io / Koyeb:** use the included `Dockerfile`
+(`docker build -t thumela .`) and set the same environment variables. Do not
+expose a port unless the platform requires one — `PORT` only turns on `/health`.
+
+### 2. Deploy the site (Netlify)
+
+1. Netlify → **Add new site → Import an existing project** → pick the repo.
+2. `netlify.toml` already sets base `site/`, publish `.`, and no build command.
+3. Deploy. The URL now serves `site/index.html` instead of a 404.
+4. In `site/index.html`, set `BOT_USERNAME` near the bottom to your bot's
+   username (without `@`) so the "Open bot" buttons link to Telegram.
+
 ## Troubleshooting
 
 **`BOT_TOKEN is missing or still a placeholder`** — put a real token from
@@ -109,6 +164,16 @@ is plenty; the setup script mints the test USDC itself.
 **`This bot is private`** — add your Telegram ID to `ADMIN_IDS` in `.env` and
 restart.
 
+**Hosted bot says "No mint found" / "Keypair not found"** — the host has no
+`keys/` folder. Set `SPONSOR_KEYPAIR_JSON`, `SENDER_KEYPAIR_JSON`, `MINT_ADDRESS`
+(and optionally `BOB_KEYPAIR_JSON`, `CONTACTS_JSON`) in the dashboard; run
+`npm run deploy:env` to generate them. `npm start` restores the files first.
+
+**Netlify still shows "Page not found"** — confirm the site's base directory is
+`site` and publish directory is `.` (both come from `netlify.toml`). If the site
+was created before `netlify.toml` existed, clear the base/publish overrides in
+**Site configuration → Build & deploy → Build settings**, then redeploy.
+
 ## Project layout
 
 ```
@@ -121,6 +186,13 @@ src/auth.ts        ADMIN_IDS whitelist
 src/setup.ts       devnet mint + test accounts
 src/test.ts        end-to-end send test
 src/bot.ts         Telegram bot entry point
+src/health.ts      /health endpoint + keep-alive when PORT is set
 src/doctor.ts       environment/keys/balance diagnostic (npm run doctor)
 *.test.ts          unit tests (npm test)
+scripts/bootstrap.js       restores keys/contacts from env on deploy
+scripts/print-deploy-env.js  prints host env vars (npm run deploy:env)
+site/              static landing page deployed to Netlify
+netlify.toml       Netlify config (base = site/, no build)
+render.yaml        Render blueprint for the bot
+Dockerfile         container image for Railway/Fly.io/Koyeb
 ```

@@ -1,12 +1,13 @@
 import "dotenv/config";
+import "./health";
 import fs from "fs";
 import { PublicKey } from "@solana/web3.js";
-import { Bot, Context, GrammyError, InlineKeyboard } from "grammy";
+import { Bot, Context, GrammyError, InlineKeyboard, InputFile } from "grammy";
 import { isAuthorized, parseAdminIds } from "./auth";
 import { knownNames, loadContacts, resolveRecipient } from "./contacts";
 import { parsePaymentRequest, validateAmount } from "./parser";
 import { getSenderBalance, paths, transferUsdc } from "./transfer";
-import { detectVoiceProvider, transcribeAudio } from "./voice";
+import { detectVoiceProvider, canSpeak, speakText, transcribeAudio } from "./voice";
 
 const token = process.env.BOT_TOKEN?.trim();
 if (!token || /^(paste_|your_|xxx|changeme)/i.test(token)) {
@@ -96,17 +97,25 @@ async function executeTransfer(ctx: Context, chatId: number, messageId: number, 
     const sig = await transferUsdc(waiting.amount, waiting.recipient);
     const remaining = await getSenderBalance().catch(() => null);
     const balanceLine = remaining !== null ? `\nRemaining balance: ${formatRand(remaining)}` : "";
+    const receiptText = `✅ Sent ${formatRand(waiting.amount)} to ${waiting.label}\nRef: ${shortRef(sig)}${balanceLine}`;
     const verifyKeyboard = new InlineKeyboard().url(
       "🔍 View Verification",
       `https://explorer.solana.com/tx/${sig}?cluster=devnet`
     );
 
-    return ctx.api.editMessageText(
-      chatId,
-      messageId,
-      `✅ Sent ${formatRand(waiting.amount)} to ${waiting.label}\nRef: ${shortRef(sig)}${balanceLine}`,
-      { reply_markup: verifyKeyboard }
-    );
+    await ctx.api.editMessageText(chatId, messageId, receiptText, { reply_markup: verifyKeyboard });
+
+    // ElevenLabs TTS: speak the receipt back so the user hears the confirmation.
+    if (canSpeak()) {
+      const ttsText = `Sent ${formatRand(waiting.amount)} to ${waiting.label}. Remaining balance: ${remaining !== null ? formatRand(remaining) : "unavailable"}.`;
+      const audio = await speakText(ttsText).catch((e) => {
+        console.error("TTS failed:", e);
+        return null;
+      });
+      if (audio) {
+        await ctx.api.sendVoice(chatId, new InputFile(audio, "receipt.mp3"));
+      }
+    }
   } catch (err) {
     console.error("Transfer failed:", err);
     return ctx.api.editMessageText(

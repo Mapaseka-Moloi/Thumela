@@ -3,11 +3,16 @@
   "version": "1.0.0",
   "description": "",
   "main": "src/bot.ts",
+  "engines": {
+    "node": ">=18.17"
+  },
   "scripts": {
+    "prestart": "node scripts/bootstrap.js",
     "start": "tsx src/bot.ts",
     "setup": "tsx src/setup.ts",
     "send": "tsx src/test.ts",
     "doctor": "tsx src/doctor.ts",
+    "deploy:env": "node scripts/print-deploy-env.js",
     "test": "tsx src/parser.test.ts && tsx src/auth.test.ts && tsx src/contacts.test.ts && tsx src/voice.test.ts",
     "typecheck": "tsc --noEmit"
   },
@@ -27,11 +32,11 @@
     "@solana/spl-token": "^0.4.15",
     "@solana/web3.js": "^1.99.0",
     "dotenv": "^18.0.10",
-    "grammy": "^1.48.0"
+    "grammy": "^1.48.0",
+    "tsx": "^4.23.15"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
-    "tsx": "^4.23.15",
     "typescript": "^5.9.3"
   }
 }

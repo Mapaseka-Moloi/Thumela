@@ -1,4 +1,4 @@
-import { detectVoiceProvider, normalizeTranscript } from "./voice";
+import { detectVoiceProvider, normalizeTranscript, canSpeak } from "./voice";
 
 let failures = 0;
 function check(name: string, actual: unknown, expected: unknown) {
@@ -19,9 +19,12 @@ check("converts decimal rand", normalizeTranscript("Pay Mama 25.50 rand"), "Pay 
 check("tightens R 50", normalizeTranscript("send R 50 to Bob"), "send R50 to Bob");
 
 check("no provider when env empty", detectVoiceProvider({}), null);
-check("prefers gemini when set", detectVoiceProvider({ GEMINI_API_KEY: "abc", GROQ_API_KEY: "xyz" }), "gemini");
+check("elevenlabs is highest priority", detectVoiceProvider({ ELEVENLABS_API_KEY: "el", GEMINI_API_KEY: "gm" }), "elevenlabs");
+check("prefers gemini over groq", detectVoiceProvider({ GEMINI_API_KEY: "abc", GROQ_API_KEY: "xyz" }), "gemini");
 check("detects groq", detectVoiceProvider({ GROQ_API_KEY: "xyz" }), "groq");
 check("detects openai", detectVoiceProvider({ OPENAI_API_KEY: "sk-123" }), "openai");
+check("canSpeak false without key", canSpeak({}), false);
+check("canSpeak true with key", canSpeak({ ELEVENLABS_API_KEY: "el-key" }), true);
 
 if (failures > 0) {
   console.error(`\n${failures} test(s) failed`);

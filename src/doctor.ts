@@ -5,7 +5,7 @@ import { getAssociatedTokenAddressSync } from "@solana/spl-token";
 import { connection, readKeypair } from "./config";
 import { knownNames, loadContacts } from "./contacts";
 import { loadMint, paths } from "./transfer";
-import { detectVoiceProvider } from "./voice";
+import { detectVoiceProvider, canSpeak } from "./voice";
 
 type State = "ok" | "warn" | "fail";
 const results: Array<{ state: State; label: string; detail: string }> = [];
@@ -35,10 +35,13 @@ async function main() {
   );
 
   const voice = detectVoiceProvider();
+  const tts = canSpeak();
   record(
     voice ? "ok" : "warn",
     "voice notes",
-    voice ? `enabled (${voice})` : "optional — set GEMINI_API_KEY, GROQ_API_KEY, or OPENAI_API_KEY to enable"
+    voice
+      ? `enabled (${voice})${tts ? " + spoken receipts (ElevenLabs TTS)" : ""}`
+      : "optional — set ELEVENLABS_API_KEY (or GEMINI/GROQ/OPENAI) to enable"
   );
 
   // --- contacts -------------------------------------------------------

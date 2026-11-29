@@ -1,0 +1,10 @@
+node_modules
+.git
+.github
+keys
+.env
+.env.*
+!.env.example
+contacts.json
+site
+*.log

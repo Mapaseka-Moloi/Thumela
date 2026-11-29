@@ -1,0 +1,27 @@
+# Netlify configuration for the Thumela project site.
+#
+# The Telegram bot itself is a long-running Node process and cannot run on
+# Netlify — it is deployed separately (see render.yaml). Netlify only hosts
+# the static landing page in `site/`, so the base directory is `site` and
+# there is no build step.
+
+[build]
+  # Base is the static site folder, so Netlify never tries to install the bot's
+  # Node dependencies or run a build. `publish = "."` means "the base folder".
+  base = "site"
+  publish = "."
+  command = ""
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "SAMEORIGIN"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+
+# Single-page site: serve index.html for any unknown path instead of Netlify's
+# default "Page not found" screen.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

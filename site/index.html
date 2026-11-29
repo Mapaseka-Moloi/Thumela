@@ -1,0 +1,668 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Thumela — send money inside Telegram</title>
+    <meta
+      name="description"
+      content="Thumela is a Telegram bot that sends USDC on Solana. Type “send R50 to Mama”, confirm, done. No fees, no crypto jargon."
+    />
+    <meta name="theme-color" content="#070b14" />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💸</text></svg>" />
+    <meta property="og:title" content="Thumela — send money inside Telegram" />
+    <meta
+      property="og:description"
+      content="A Telegram bot that sends USDC on Solana. Natural language, voice notes, zero fees to the sender."
+    />
+    <meta property="og:type" content="website" />
+    <style>
+      :root {
+        --bg: #070b14;
+        --bg-soft: #0c1220;
+        --card: #101828;
+        --line: #1e293b;
+        --text: #e8eefc;
+        --muted: #93a3bd;
+        --accent: #34d399;
+        --accent-2: #22d3ee;
+        --accent-soft: rgba(52, 211, 153, 0.12);
+        --radius: 16px;
+        --max: 1080px;
+      }
+
+      * { box-sizing: border-box; }
+
+      html { scroll-behavior: smooth; }
+
+      body {
+        margin: 0;
+        background:
+          radial-gradient(900px 500px at 15% -10%, rgba(34, 211, 238, 0.14), transparent 60%),
+          radial-gradient(800px 500px at 90% 0%, rgba(52, 211, 153, 0.12), transparent 55%),
+          var(--bg);
+        color: var(--text);
+        font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        line-height: 1.6;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      a { color: inherit; }
+
+      .wrap {
+        width: 100%;
+        max-width: var(--max);
+        margin: 0 auto;
+        padding: 0 24px;
+      }
+
+      /* ---------- nav ---------- */
+      header {
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        backdrop-filter: blur(12px);
+        background: rgba(7, 11, 20, 0.72);
+        border-bottom: 1px solid var(--line);
+      }
+      .nav {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        height: 64px;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        text-decoration: none;
+        font-size: 1.05rem;
+      }
+      .brand-mark {
+        display: grid;
+        place-items: center;
+        width: 32px;
+        height: 32px;
+        border-radius: 10px;
+        background: linear-gradient(135deg, var(--accent), var(--accent-2));
+        color: #04231a;
+        font-size: 1rem;
+      }
+      .nav-links {
+        display: flex;
+        gap: 22px;
+        font-size: 0.9rem;
+        color: var(--muted);
+      }
+      .nav-links a { text-decoration: none; }
+      .nav-links a:hover { color: var(--text); }
+      @media (max-width: 720px) { .nav-links { display: none; } }
+
+      /* ---------- hero ---------- */
+      .hero { padding: 84px 0 64px; }
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 12px;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        background: var(--accent-soft);
+        color: var(--accent);
+        font-size: 0.78rem;
+        font-weight: 600;
+        letter-spacing: 0.02em;
+      }
+      .dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--accent);
+        box-shadow: 0 0 0 4px rgba(52, 211, 153, 0.16);
+      }
+      h1 {
+        margin: 22px 0 16px;
+        font-size: clamp(2.1rem, 5.2vw, 3.6rem);
+        line-height: 1.08;
+        letter-spacing: -0.035em;
+        font-weight: 800;
+      }
+      .grad {
+        background: linear-gradient(100deg, var(--accent) 10%, var(--accent-2) 90%);
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+      }
+      .lede {
+        max-width: 620px;
+        color: var(--muted);
+        font-size: clamp(1rem, 2vw, 1.15rem);
+      }
+      .cta-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-top: 30px;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 9px;
+        padding: 13px 22px;
+        border-radius: 12px;
+        font-weight: 650;
+        font-size: 0.95rem;
+        text-decoration: none;
+        border: 1px solid transparent;
+        transition: transform 0.15s ease, opacity 0.15s ease;
+      }
+      .btn:hover { transform: translateY(-1px); }
+      .btn-primary {
+        background: linear-gradient(135deg, var(--accent), var(--accent-2));
+        color: #04231a;
+      }
+      .btn-ghost {
+        border-color: var(--line);
+        background: rgba(255, 255, 255, 0.02);
+        color: var(--text);
+      }
+
+      /* ---------- stats ---------- */
+      .stats {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 1px;
+        margin-top: 56px;
+        background: var(--line);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        overflow: hidden;
+      }
+      .stat {
+        background: var(--bg-soft);
+        padding: 20px 18px;
+      }
+      .stat b {
+        display: block;
+        font-size: 1.35rem;
+        letter-spacing: -0.02em;
+      }
+      .stat span { color: var(--muted); font-size: 0.8rem; }
+      @media (max-width: 720px) {
+        .stats { grid-template-columns: repeat(2, 1fr); }
+      }
+
+      /* ---------- sections ---------- */
+      section { padding: 72px 0; }
+      .eyebrow {
+        color: var(--accent);
+        font-size: 0.78rem;
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        margin: 0 0 10px;
+      }
+      h2 {
+        margin: 0 0 14px;
+        font-size: clamp(1.5rem, 3.4vw, 2.1rem);
+        letter-spacing: -0.025em;
+        line-height: 1.2;
+      }
+      .section-lede { color: var(--muted); max-width: 640px; margin: 0 0 40px; }
+
+      /* ---------- chat demo ---------- */
+      .demo-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 40px;
+        align-items: center;
+      }
+      @media (max-width: 860px) {
+        .demo-grid { grid-template-columns: 1fr; }
+      }
+      .steps { list-style: none; margin: 0; padding: 0; }
+      .steps li {
+        display: flex;
+        gap: 16px;
+        padding: 0 0 26px;
+        position: relative;
+      }
+      .steps li:not(:last-child)::before {
+        content: "";
+        position: absolute;
+        left: 15px;
+        top: 34px;
+        bottom: 2px;
+        width: 1px;
+        background: var(--line);
+      }
+      .step-num {
+        flex: 0 0 32px;
+        height: 32px;
+        display: grid;
+        place-items: center;
+        border-radius: 50%;
+        border: 1px solid var(--line);
+        background: var(--card);
+        color: var(--accent);
+        font-size: 0.8rem;
+        font-weight: 700;
+      }
+      .steps h3 { margin: 3px 0 4px; font-size: 1rem; }
+      .steps p { margin: 0; color: var(--muted); font-size: 0.92rem; }
+
+      .phone {
+        background: linear-gradient(180deg, #0f172a, #0a1120);
+        border: 1px solid var(--line);
+        border-radius: 26px;
+        padding: 18px;
+        box-shadow: 0 30px 60px -20px rgba(0, 0, 0, 0.8);
+        max-width: 400px;
+        width: 100%;
+        margin: 0 auto;
+      }
+      .phone-head {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding-bottom: 14px;
+        margin-bottom: 14px;
+        border-bottom: 1px solid var(--line);
+      }
+      .avatar {
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, var(--accent), var(--accent-2));
+        display: grid;
+        place-items: center;
+        color: #04231a;
+        font-weight: 800;
+        font-size: 0.9rem;
+      }
+      .phone-head b { font-size: 0.9rem; display: block; line-height: 1.2; }
+      .phone-head small { color: var(--muted); font-size: 0.72rem; }
+      .msg {
+        max-width: 86%;
+        padding: 10px 14px;
+        border-radius: 14px;
+        font-size: 0.88rem;
+        margin-bottom: 10px;
+        line-height: 1.45;
+      }
+      .msg.in {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-bottom-left-radius: 5px;
+      }
+      .msg.out {
+        margin-left: auto;
+        background: linear-gradient(135deg, #134e3a, #0f3b46);
+        border: 1px solid #1c5c48;
+        border-bottom-right-radius: 5px;
+      }
+      .msg .meta { display: block; color: var(--muted); font-size: 0.7rem; margin-top: 4px; }
+      .kbd {
+        display: inline-block;
+        margin-top: 8px;
+        padding: 5px 10px;
+        border-radius: 8px;
+        background: rgba(52, 211, 153, 0.14);
+        border: 1px solid rgba(52, 211, 153, 0.3);
+        color: var(--accent);
+        font-size: 0.76rem;
+        font-weight: 600;
+      }
+
+      /* ---------- cards ---------- */
+      .cards {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 16px;
+      }
+      @media (max-width: 900px) { .cards { grid-template-columns: repeat(2, 1fr); } }
+      @media (max-width: 620px) { .cards { grid-template-columns: 1fr; } }
+      .card {
+        background: linear-gradient(180deg, var(--card), var(--bg-soft));
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        padding: 22px;
+      }
+      .card .ico { font-size: 1.4rem; }
+      .card h3 { margin: 12px 0 6px; font-size: 1rem; letter-spacing: -0.01em; }
+      .card p { margin: 0; color: var(--muted); font-size: 0.9rem; }
+
+      /* ---------- commands ---------- */
+      .table-card {
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        overflow: hidden;
+        background: var(--bg-soft);
+      }
+      table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+      th, td { text-align: left; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+      th { color: var(--muted); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.1em; font-weight: 700; }
+      tr:last-child td { border-bottom: none; }
+      td code, .mono {
+        font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+        font-size: 0.85em;
+        background: rgba(148, 163, 184, 0.1);
+        border: 1px solid var(--line);
+        padding: 2px 7px;
+        border-radius: 6px;
+        white-space: nowrap;
+      }
+      td { color: var(--muted); }
+      td:first-child { color: var(--text); }
+
+      /* ---------- stack ---------- */
+      .pills { display: flex; flex-wrap: wrap; gap: 10px; }
+      .pill {
+        border: 1px solid var(--line);
+        background: var(--bg-soft);
+        border-radius: 999px;
+        padding: 8px 15px;
+        font-size: 0.85rem;
+        color: var(--muted);
+      }
+      .pill b { color: var(--text); font-weight: 600; }
+
+      .flow {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px;
+        margin-top: 28px;
+        font-size: 0.85rem;
+        color: var(--muted);
+      }
+      .flow .node {
+        border: 1px solid var(--line);
+        background: var(--bg-soft);
+        border-radius: 10px;
+        padding: 8px 13px;
+        color: var(--text);
+      }
+      .flow .arrow { color: var(--accent); }
+
+      /* ---------- footer ---------- */
+      footer {
+        border-top: 1px solid var(--line);
+        padding: 40px 0 56px;
+        color: var(--muted);
+        font-size: 0.85rem;
+      }
+      .foot-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 16px;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .foot-links { display: flex; gap: 20px; }
+      .foot-links a { text-decoration: none; }
+      .foot-links a:hover { color: var(--text); }
+      .note {
+        margin-top: 22px;
+        padding: 14px 18px;
+        border: 1px dashed var(--line);
+        border-radius: 12px;
+        background: rgba(255, 255, 255, 0.015);
+        font-size: 0.82rem;
+      }
+    </style>
+  </head>
+
+  <body>
+    <header>
+      <div class="wrap nav">
+        <a class="brand" href="#top">
+          <span class="brand-mark">T</span>
+          Thumela
+        </a>
+        <nav class="nav-links">
+          <a href="#how">How it works</a>
+          <a href="#features">Features</a>
+          <a href="#commands">Commands</a>
+          <a href="#stack">Tech</a>
+        </nav>
+        <a class="btn btn-primary" data-bot-link href="#how" style="padding: 9px 16px; font-size: 0.85rem">
+          Open bot
+        </a>
+      </div>
+    </header>
+
+    <main id="top">
+      <!-- ============ HERO ============ -->
+      <div class="wrap hero">
+        <span class="badge"><span class="dot"></span> Solana devnet · live bot</span>
+        <h1>
+          Send money in chat.<br />
+          <span class="grad">No jargon, no fees.</span>
+        </h1>
+        <p class="lede">
+          Thumela is a Telegram bot that moves USDC on Solana. Type
+          <span class="mono">send R50 to Mama</span>, tap confirm, and it's done —
+          with a receipt and an on-chain proof link. The sender never touches crypto.
+        </p>
+        <div class="cta-row">
+          <a class="btn btn-primary" data-bot-link href="#how">💬 Message the bot</a>
+          <a class="btn btn-ghost" href="https://github.com/Mapaseka-Moloi/Thumela">View source</a>
+        </div>
+
+        <div class="stats">
+          <div class="stat"><b>0%</b><span>transfer fee to sender</span></div>
+          <div class="stat"><b>&lt;1s</b><span>devnet confirmation</span></div>
+          <div class="stat"><b>🎙️</b><span>voice-note commands</span></div>
+          <div class="stat"><b>100%</b><span>gasless for the sender</span></div>
+        </div>
+      </div>
+
+      <!-- ============ HOW IT WORKS ============ -->
+      <section id="how">
+        <div class="wrap">
+          <p class="eyebrow">How it works</p>
+          <h2>Three taps from “hello” to “sent”.</h2>
+          <p class="section-lede">
+            The bot parses everyday language, resolves a saved contact to a wallet,
+            and asks for confirmation before anything is signed.
+          </p>
+
+          <div class="demo-grid">
+            <ol class="steps">
+              <li>
+                <span class="step-num">1</span>
+                <div>
+                  <h3>Say what you mean</h3>
+                  <p>“Send R50 to Bob”, “pay Mama R200”, or send a voice note. Amounts are validated before a transfer is proposed.</p>
+                </div>
+              </li>
+              <li>
+                <span class="step-num">2</span>
+                <div>
+                  <h3>Confirm once</h3>
+                  <p>Inline buttons show the amount and recipient. Nothing moves until you tap ✅ Confirm or reply YES.</p>
+                </div>
+              </li>
+              <li>
+                <span class="step-num">3</span>
+                <div>
+                  <h3>Get a receipt</h3>
+                  <p>A clean confirmation with a reference, your remaining balance, and a “View Verification” link to the explorer.</p>
+                </div>
+              </li>
+            </ol>
+
+            <div class="phone" role="img" aria-label="Example Telegram conversation with the Thumela bot">
+              <div class="phone-head">
+                <div class="avatar">T</div>
+                <div>
+                  <b>Thumela</b>
+                  <small>bot · online</small>
+                </div>
+              </div>
+              <div class="msg in">send R50 to Bob</div>
+              <div class="msg out">
+                Send R50 to Bob?<br />No transfer fee.
+                <span class="kbd">✅ Confirm R50</span>
+                <span class="kbd">❌ Cancel</span>
+              </div>
+              <div class="msg in">YES</div>
+              <div class="msg out">
+                ✅ Sent R50 to Bob<br />
+                Ref: 4kPz…9Qm2<br />
+                Remaining balance: R950
+                <span class="meta">🔍 View Verification</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ FEATURES ============ -->
+      <section id="features">
+        <div class="wrap">
+          <p class="eyebrow">Features</p>
+          <h2>Mobile-money UX, blockchain settlement.</h2>
+          <p class="section-lede">
+            Every detail is designed so a first-time user never has to learn what a
+            wallet, mint, or gas fee is.
+          </p>
+
+          <div class="cards">
+            <article class="card">
+              <div class="ico">💬</div>
+              <h3>Natural language</h3>
+              <p>“send R500 to Mama” and “pay Bob R50” both work. Names ignore case and extra spaces.</p>
+            </article>
+            <article class="card">
+              <div class="ico">🎙️</div>
+              <h3>Voice notes</h3>
+              <p>Say your command out loud. Transcription via Gemini, Groq, OpenAI or ElevenLabs.</p>
+            </article>
+            <article class="card">
+              <div class="ico">⛽</div>
+              <h3>Gasless sends</h3>
+              <p>A sponsor wallet pays network fees, so the sender never needs SOL to move USDC.</p>
+            </article>
+            <article class="card">
+              <div class="ico">👥</div>
+              <h3>Saved contacts</h3>
+              <p>Pay “Mama” instead of a 44-character address. Raw addresses still work if pasted.</p>
+            </article>
+            <article class="card">
+              <div class="ico">🔒</div>
+              <h3>Private by default</h3>
+              <p>Only Telegram IDs in <span class="mono">ADMIN_IDS</span> can use the bot. Everyone else is turned away.</p>
+            </article>
+            <article class="card">
+              <div class="ico">🧾</div>
+              <h3>Verifiable receipts</h3>
+              <p>Each transfer returns a signature and an explorer link — proof without the complexity.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ COMMANDS ============ -->
+      <section id="commands">
+        <div class="wrap">
+          <p class="eyebrow">Commands</p>
+          <h2>Everything the bot understands.</h2>
+          <p class="section-lede">Type these in the Telegram chat, or use the inline buttons.</p>
+
+          <div class="table-card">
+            <table>
+              <thead>
+                <tr><th>You type</th><th>What happens</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>/start</code> or <code>/help</code></td><td>Welcome message with examples and saved contacts</td></tr>
+                <tr><td><code>balance</code></td><td>Shows your available balance in Rand</td></tr>
+                <tr><td><code>contacts</code></td><td>Lists everyone you can pay</td></tr>
+                <tr><td><code>send R500 to Mama</code></td><td>Asks you to confirm, then sends USDC</td></tr>
+                <tr><td><code>pay Bob R50</code></td><td>Same thing, different phrasing</td></tr>
+                <tr><td>🎙️ Voice note</td><td>Transcribes “send R50 to Bob” and continues the flow</td></tr>
+                <tr><td><code>/cancel</code></td><td>Aborts a pending transfer — nothing is sent</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ STACK ============ -->
+      <section id="stack">
+        <div class="wrap">
+          <p class="eyebrow">Under the hood</p>
+          <h2>Small, typed, and testable.</h2>
+          <p class="section-lede">
+            A focused TypeScript service: Grammy for Telegram, Solana web3 + SPL Token
+            for settlement, and unit tests for the parts that must never guess.
+          </p>
+
+          <div class="pills">
+            <span class="pill"><b>TypeScript</b> · strict types</span>
+            <span class="pill"><b>Grammy</b> · Telegram bot framework</span>
+            <span class="pill"><b>Solana</b> · devnet RPC</span>
+            <span class="pill"><b>SPL Token</b> · TransferChecked</span>
+            <span class="pill"><b>Node.js</b> · long polling</span>
+            <span class="pill"><b>Vitest-free</b> · plain tsx tests</span>
+          </div>
+
+          <div class="flow" aria-label="Request flow">
+            <span class="node">Telegram message</span><span class="arrow">→</span>
+            <span class="node">parser.ts</span><span class="arrow">→</span>
+            <span class="node">contacts.ts</span><span class="arrow">→</span>
+            <span class="node">confirm</span><span class="arrow">→</span>
+            <span class="node">sendUsdc.ts</span><span class="arrow">→</span>
+            <span class="node">Solana devnet</span><span class="arrow">→</span>
+            <span class="node">receipt + explorer link</span>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <div class="foot-row">
+          <div>
+            <b style="color: var(--text)">Thumela</b> · “send” in isiZulu
+            <div style="font-size: 0.8rem; margin-top: 4px">Built on Solana devnet. Test funds only.</div>
+          </div>
+          <div class="foot-links">
+            <a href="https://github.com/Mapaseka-Moloi/Thumela">GitHub</a>
+            <a data-bot-link href="#how">Telegram bot</a>
+            <a href="https://explorer.solana.com/?cluster=devnet">Explorer</a>
+          </div>
+        </div>
+
+        <p class="note">
+          This page is hosted on Netlify. The bot itself runs as a separate
+          long-lived Node process (long polling), because Netlify cannot host a
+          persistent bot — it only serves static files.
+        </p>
+      </div>
+    </footer>
+
+    <script>
+      // ---------------------------------------------------------------------
+      // Set your bot's username (from @BotFather, without the leading @).
+      // Leave it empty to send visitors to the GitHub repo instead.
+      // ---------------------------------------------------------------------
+      const BOT_USERNAME = "";
+      const FALLBACK = "https://github.com/Mapaseka-Moloi/Thumela";
+
+      const target = BOT_USERNAME ? "https://t.me/" + BOT_USERNAME.replace(/^@/, "") : FALLBACK;
+      document.querySelectorAll("[data-bot-link]").forEach(function (el) {
+        el.href = target;
+        if (target !== FALLBACK) {
+          el.target = "_blank";
+          el.rel = "noopener";
+        }
+      });
+    </script>
+  </body>
+</html>
