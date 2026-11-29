@@ -169,6 +169,12 @@
         background: rgba(255, 255, 255, 0.02);
         color: var(--text);
       }
+      .handle {
+        margin: 14px 0 0;
+        color: var(--muted);
+        font-size: 0.85rem;
+      }
+      .handle .mono { color: var(--accent); }
 
       /* ---------- stats ---------- */
       .stats {
@@ -429,7 +435,7 @@
           <a href="#commands">Commands</a>
           <a href="#stack">Tech</a>
         </nav>
-        <a class="btn btn-primary" data-bot-link href="#how" style="padding: 9px 16px; font-size: 0.85rem">
+        <a class="btn btn-primary" data-bot-link href="https://t.me/thumela_pay_bot" target="_blank" rel="noopener noreferrer" style="padding: 9px 16px; font-size: 0.85rem">
           Open bot
         </a>
       </div>
@@ -449,9 +455,12 @@
           with a receipt and an on-chain proof link. The sender never touches crypto.
         </p>
         <div class="cta-row">
-          <a class="btn btn-primary" data-bot-link href="#how">💬 Message the bot</a>
-          <a class="btn btn-ghost" href="https://github.com/Mapaseka-Moloi/Thumela">View source</a>
+          <a class="btn btn-primary" data-bot-link href="https://t.me/thumela_pay_bot" target="_blank" rel="noopener noreferrer">💬 Message the bot</a>
+          <a class="btn btn-ghost" href="https://github.com/Mapaseka-Moloi/Thumela" target="_blank" rel="noopener noreferrer">View source</a>
         </div>
+        <p class="handle">
+          Telegram: <span class="mono">@thumela_pay_bot</span> — or search for it in the app
+        </p>
 
         <div class="stats">
           <div class="stat"><b>0%</b><span>transfer fee to sender</span></div>
@@ -634,8 +643,8 @@
           </div>
           <div class="foot-links">
             <a href="https://github.com/Mapaseka-Moloi/Thumela">GitHub</a>
-            <a data-bot-link href="#how">Telegram bot</a>
-            <a href="https://explorer.solana.com/?cluster=devnet">Explorer</a>
+            <a data-bot-link href="https://t.me/thumela_pay_bot" target="_blank" rel="noopener noreferrer">Telegram bot</a>
+            <a href="https://explorer.solana.com/?cluster=devnet" target="_blank" rel="noopener noreferrer">Explorer</a>
           </div>
         </div>
 
@@ -649,20 +658,21 @@
 
     <script>
       // ---------------------------------------------------------------------
-      // Set your bot's username (from @BotFather, without the leading @).
-      // Leave it empty to send visitors to the GitHub repo instead.
+      // Bot handle, without the leading @. Links in the HTML already point at
+      // this bot, so the page still works if JavaScript is disabled.
       // ---------------------------------------------------------------------
-      const BOT_USERNAME = "";
-      const FALLBACK = "https://github.com/Mapaseka-Moloi/Thumela";
+      const BOT_USERNAME = "thumela_pay_bot";
 
-      const target = BOT_USERNAME ? "https://t.me/" + BOT_USERNAME.replace(/^@/, "") : FALLBACK;
-      document.querySelectorAll("[data-bot-link]").forEach(function (el) {
-        el.href = target;
-        if (target !== FALLBACK) {
+      const handle = BOT_USERNAME.replace(/^@/, "").trim();
+      if (handle) {
+        document.querySelectorAll("[data-bot-link]").forEach(function (el) {
+          el.href = "https://t.me/" + handle;
+          // Opening a new tab is what escapes Telegram's in-app link preview,
+          // which otherwise blocks cross-site navigation.
           el.target = "_blank";
-          el.rel = "noopener";
-        }
-      });
+          el.rel = "noopener noreferrer";
+        });
+      }
     </script>
   </body>
 </html>

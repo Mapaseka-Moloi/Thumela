@@ -143,8 +143,9 @@ expose a port unless the platform requires one — `PORT` only turns on `/health
 1. Netlify → **Add new site → Import an existing project** → pick the repo.
 2. `netlify.toml` already sets base `site/`, publish `.`, and no build command.
 3. Deploy. The URL now serves `site/index.html` instead of a 404.
-4. In `site/index.html`, set `BOT_USERNAME` near the bottom to your bot's
-   username (without `@`) so the "Open bot" buttons link to Telegram.
+4. `BOT_USERNAME` in `site/index.html` is already set to `thumela_pay_bot`
+   (update it there if the bot is renamed). The links also work without
+   JavaScript because the `href`s are written directly in the HTML.
 
 ## Troubleshooting
 
